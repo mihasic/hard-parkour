@@ -51,7 +51,7 @@ function rand() {
 }
 const loader = new T.TextureLoader()
 function texture(name) {
-  const t = loader.load('/' + name + '.jpg')
+  const t = loader.load('./' + name + '.jpg')
   t.colorSpace = T.SRGBColorSpace
   t.wrapS = t.wrapT = T.RepeatWrapping
   t.anisotropy = 8
@@ -329,7 +329,7 @@ ring.position.y = 0.025
 marker.add(ring)
 const player = new T.Group()
 scene.add(player)
-const gltf = await new GLTFLoader().loadAsync('/runner.glb')
+const gltf = await new GLTFLoader().loadAsync('./runner.glb')
 const model = gltf.scene
 player.add(model)
 model.traverse((m) => {
