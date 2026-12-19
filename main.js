@@ -445,7 +445,10 @@ onkeydown = (e) => {
   if (menu.open) return
   if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault()
   if (e.repeat) return
-  if (e.code === 'Escape') return pause()
+  if (e.code === 'Escape') {
+    e.preventDefault()
+    return pause()
+  }
   keys.add(e.code)
   press(e.code)
 }
