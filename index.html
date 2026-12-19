@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><link rel="icon" href="data:," /><title>Highline · Rooftop Run</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      overflow: hidden;
+      color: white;
+      font:
+        700 12px Arial,
+        sans-serif;
+      letter-spacing: 1.6px;
+      background: #29343c;
+      user-select: none;
+    }
+    canvas {
+      display: block;
+      cursor: grab;
+    }
+    canvas:active {
+      cursor: grabbing;
+    }
+    header,
+    footer {
+      position: absolute;
+      left: 3%;
+      right: 3%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      pointer-events: none;
+      text-shadow: 0 2px 6px #15202abb;
+    }
+    header {
+      top: 4%;
+    }
+    footer {
+      bottom: 5%;
+    }
+    .logo {
+      font: italic 1000 29px Arial;
+      letter-spacing: -1.6px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .mark {
+      background: #ffb632;
+      width: 32px;
+      height: 24px;
+      transform: skew(-24deg);
+      clip-path: polygon(
+        0 0,
+        26% 0,
+        26% 38%,
+        72% 38%,
+        72% 0,
+        100% 0,
+        100% 100%,
+        72% 100%,
+        72% 63%,
+        26% 63%,
+        26% 100%,
+        0 100%
+      );
+    }
+    #time {
+      position: absolute;
+      left: 50%;
+      transform: translateX(-50%);
+      font: 700 24px monospace;
+      letter-spacing: 0;
+    }
+    button,
+    .panel {
+      background: #101820de;
+      color: white;
+      border: 1px solid #ffffff36;
+      border-radius: 8px;
+      padding: 13px 17px;
+      font: inherit;
+      letter-spacing: inherit;
+      pointer-events: auto;
+    }
+    button {
+      cursor: pointer;
+    }
+    button:hover {
+      background: #374451;
+    }
+    b {
+      color: #ffbd42;
+    }
+    #bars {
+      display: flex;
+      gap: 4px;
+      margin-top: 12px;
+    }
+    i {
+      width: 24px;
+      height: 4px;
+      background: #ffffff54;
+    }
+    i.done {
+      background: #ffb632;
+    }
+    kbd {
+      border: 1px solid #ffffff80;
+      border-radius: 4px;
+      padding: 4px 6px;
+      margin: 0 6px 0 14px;
+      font: 700 12px Arial;
+    }
+    kbd:first-child {
+      margin-left: 0;
+    }
+    .tips {
+      font-size: 10px;
+      letter-spacing: 1px;
+      padding: 17px;
+    }
+    dialog {
+      background: #101820f5;
+      color: white;
+      border: 0;
+      border-radius: 14px;
+      padding: 32px;
+      max-width: 92vw;
+    }
+    dialog::backdrop {
+      background: #12202b77;
+      backdrop-filter: blur(5px);
+    }
+    p {
+      font: 15px/1.6 Arial;
+      letter-spacing: 0;
+    }
+    a {
+      color: #ffc454;
+    }
+    small {
+      display: block;
+      margin-top: 22px;
+      letter-spacing: 0;
+      color: #ccd4db;
+    }
+    #resume {
+      background: #ffb632;
+      color: #121820;
+    }
+    #hint {
+      position: absolute;
+      top: 15%;
+      width: 100%;
+      text-align: center;
+      text-shadow: 0 1px 5px #000;
+      pointer-events: none;
+    }
+    @media (max-width: 850px) {
+      .tips {
+        display: none;
+      }
+      .logo {
+        font-size: 19px;
+      }
+      .mark {
+        width: 20px;
+        height: 16px;
+      }
+      #time {
+        font-size: 17px;
+      }
+    }</style
+  ><link rel="stylesheet" href="/touch.css" />
+  <header>
+    <div class="logo"><span class="mark"></span>HIGHLINE</div>
+    <div id="time">00:00.00</div>
+    <button id="pause">Ⅱ &nbsp; PAUSE</button>
+  </header>
+  <div id="hint">LOADING BLOCK…</div>
+  <footer>
+    <div class="panel">
+      <button id="course">EAST · CLASSIC</button><br />CHECKPOINT &nbsp;
+      <b id="score"></b>
+      <div id="bars"></div>
+    </div>
+    <div class="panel tips">
+      <kbd>WASD / ↑ ↓</kbd> MOVE <kbd>← →</kbd> TURN <kbd>SPACE</kbd> JUMP ×2
+      <kbd>SHIFT</kbd> DASH <kbd>R</kbd> RETRY
+    </div>
+  </footer>
+  <div id="pad">
+    <section class="left">
+      <button data-key="ArrowUp" aria-label="Run">↑</button
+      ><button data-key="ArrowLeft" aria-label="Turn left">←</button
+      ><button data-key="ArrowDown" aria-label="Back up">↓</button
+      ><button data-key="ArrowRight" aria-label="Turn right">→</button>
+    </section>
+    <section class="right">
+      <button data-key="KeyR">RETRY</button
+      ><button data-key="ShiftLeft">DASH</button
+      ><button class="jump" data-key="Space">JUMP</button>
+    </section>
+  </div>
+  <dialog id="menu">
+    <h1 id="title">Paused</h1>
+    <p>
+      Reach each amber diamond in order. Jump near the edge.<br />↑ ↓ run and
+      back up. ← → turn. Drag to look. WASD also works.<br />Jump again in the
+      air to spin. Dash with Shift or tap Dash.<br />Space jumps, R retries, Esc
+      pauses.
+    </p>
+    <p id="record"></p>
+    <button id="resume">RESUME</button>
+    <p>Start a new run</p>
+    <button class="selected" data-course>East · Classic</button>
+    <button data-course>West · Hard</button>
+    <button data-course>Circuit · Expert</button
+    ><small
+      ><a href="https://vinish.dev/free-3d-models/casual-people" target="_blank"
+        >Man in Hoodie by vinish.dev</a
+      >
+      ·
+      <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank"
+        >CC BY 4.0</a
+      >
+      · Adapted poses and color<br />Textures by Poly Haven · CC0</small
+    >
+  </dialog>
+  <script type="module" src="/main.js"></script>
+</html>

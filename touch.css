@@ -1,0 +1,133 @@
+canvas,
+#pad,
+header,
+footer {
+  touch-action: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+#pad,
+.touch .tips {
+  display: none;
+}
+#course {
+  font-size: 10px;
+  padding: 5px 8px;
+  margin: 0 0 8px;
+  color: #ffc454;
+}
+#bars i {
+  flex: 1;
+}
+.selected,
+.pressed {
+  background: #ffbb35 !important;
+  color: #141b23;
+}
+.touch #pad {
+  display: block;
+  --size: clamp(46px, min(14vw, 17vh), 76px);
+}
+#pad section {
+  position: fixed;
+  bottom: max(5%, env(safe-area-inset-bottom));
+  display: grid;
+  gap: 6px;
+  grid-template-columns: repeat(3, var(--size));
+}
+#pad button {
+  padding: 0;
+  height: var(--size);
+  background: #101820a8;
+  border: 1px solid #ffffff85;
+  border-radius: 50%;
+  font-size: 23px;
+  touch-action: none;
+}
+#pad .left {
+  left: max(3%, env(safe-area-inset-left));
+}
+.left button:first-child {
+  grid-column: 2;
+}
+.left button:nth-child(2) {
+  grid-column: 1;
+}
+#pad .right {
+  right: max(3%, env(safe-area-inset-right));
+  grid-template-columns: repeat(2, var(--size));
+}
+.right button {
+  font-size: 11px !important;
+  letter-spacing: 0;
+}
+#pad .jump {
+  grid-column: span 2;
+  border-radius: 50px;
+  background: #ffbc3ae6;
+  color: #111;
+  letter-spacing: 1px;
+  font-size: 14px !important;
+}
+.touch footer {
+  bottom: auto;
+  top: calc(4% + 50px);
+  font-size: 10px;
+  letter-spacing: 1px;
+  right: auto;
+}
+.touch .panel {
+  padding: 7px;
+  pointer-events: none;
+}
+.touch #course {
+  pointer-events: auto;
+}
+.touch #bars {
+  margin-top: 5px;
+  gap: 2px;
+}
+.touch #hint {
+  top: 29%;
+  font-size: 10px;
+}
+@media (max-width: 480px) {
+  .logo {
+    font-size: 15px;
+    gap: 5px;
+  }
+  .mark {
+    width: 15px;
+    height: 12px;
+  }
+  #pause {
+    font-size: 10px;
+    padding: 10px;
+  }
+  dialog {
+    padding: 16px;
+  }
+}
+@media (max-height: 500px) {
+  dialog {
+    padding: 12px;
+  }
+  dialog h1 {
+    font-size: 18px;
+    margin: 4px;
+  }
+  dialog p {
+    font-size: 13px;
+    margin: 5px;
+  }
+  dialog button {
+    padding: 10px;
+    font-size: 10px;
+  }
+  small {
+    margin-top: 8px;
+  }
+  .touch #hint {
+    top: 19%;
+  }
+}
