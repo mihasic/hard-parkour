@@ -444,8 +444,8 @@ const west = [
   [0, 1, -15],
 ]
 const slopes = [
-  [-19, 4, 14],
-  [-16, -2, 0],
+  [-19.2, 4, 9.5],
+  [-19.2, -2, -2.5],
   [-16, 3, -15],
   [0, 1, -15],
   [14, 2, -14.6],
@@ -479,6 +479,7 @@ let route = east,
   vaultSide = 1,
   vaultBaseY = 0,
   vaultH = 1.05,
+  vaultObs = null,
   trickTimer = 0
 const marker = new T.Group()
 scene.add(marker)
@@ -507,7 +508,17 @@ model.traverse((m) => {
 })
 const mixer = new T.AnimationMixer(model)
 const actions = gltf.animations.map((c) => mixer.clipAction(c).play())
-const bone = (name) => model.getObjectByName(name)
+const bones = {}
+model.traverse((o) => {
+  if (o.isBone || o.name) bones[o.name] = o
+})
+function pose(name, rx, ry, rz, w) {
+  const b = bones[name]
+  if (!b || w <= 0.001) return
+  if (rx !== null) b.rotation.x += w * (rx - b.rotation.x)
+  if (ry !== null) b.rotation.y += w * (ry - b.rotation.y)
+  if (rz !== null) b.rotation.z += w * (rz - b.rotation.z)
+}
 const keys = new Set(),
   velocity = new V(),
   p = player.position,
@@ -523,7 +534,9 @@ let stage = 0,
   elapsed = 0,
   running = false,
   finished = false,
-  air = 0
+  air = 0,
+  landImpact = 0,
+  turnLean = 0
 function showTrick(label) {
   if (!trickEl) return
   trickEl.textContent = label
@@ -552,6 +565,7 @@ function reset() {
   ground = true
   activeRamp = null
   activeBar = null
+  vaultObs = null
   sliding = false
   buffer =
     flipBuffer =
@@ -565,6 +579,8 @@ function reset() {
     barTrick =
     vaultTimer =
     trickTimer =
+    landImpact =
+    turnLean =
       0
   flipped = dashed = false
   pivot.rotation.set(0, 0, 0)
@@ -747,14 +763,16 @@ function tick(dt) {
       boost = 0
       showTrick('LACHE TWIST!')
     } else if (buffer > 0) {
-      velocity.y = 9.2
-      if (alongZ) velocity.z *= 1.25
-      else velocity.x *= 1.25
+      velocity.y = 9.4
+      if (alongZ) velocity.z *= 1.3
+      else velocity.x *= 1.3
       activeBar = null
       barCooldown = 0.35
       flipped = false
+      salto = 0.56
+      saltoDir = 1
       buffer = 0
-      showTrick('LACHE JUMP!')
+      showTrick('LACHE SALTO!')
     } else {
       const dist = alongZ ? Math.abs(p.z - b.z) : Math.abs(p.x - b.x)
       if (dist > b.length / 2 + 0.15) {
@@ -775,85 +793,146 @@ function tick(dt) {
     actions[0].weight = 1
     actions[1].weight = actions[2].weight = 0
     mixer.update(dt * 0.25)
-    const swing = Math.sin(barPhase) * 0.42
+    const swing = Math.sin(barPhase) * 0.52
+    const legLag = Math.sin(barPhase - 0.85) * 0.65
+    const reach = Math.sin(barPhase)
     const trickProg = barTrick
       ? 1 - barTrick / (barTrickKind === 1 ? 0.54 : 0.44)
       : 0
-    pivot.position.y = 0.9
-    pivot.rotation.z = 0
+    const giantArch =
+      barTrick && barTrickKind === 1 ? Math.sin(trickProg * Math.PI * 2) : 0
+    const twistTuck =
+      barTrick && barTrickKind === 2 ? Math.sin(trickProg * Math.PI) : 0
+    pivot.position.y = 0.9 + Math.abs(reach) * 0.08
+    pivot.rotation.z = reach * 0.14
     pivot.rotation.x =
-      barTrick && barTrickKind === 1 ? -Math.PI * 2 * trickProg : swing * 0.55
+      barTrick && barTrickKind === 1 ? -Math.PI * 2 * trickProg : swing * 0.48
     pivot.rotation.y =
       barTrick && barTrickKind === 2 ? Math.PI * 2 * trickProg : 0
-    for (const [name, val] of [
-      ['UpperArm_L', -2.85 + Math.sin(barPhase) * 0.35],
-      ['UpperArm_R', -2.85 - Math.sin(barPhase) * 0.35],
-      ['UpperLeg_L', -0.25 + swing],
-      ['LowerLeg_L', 0.55],
-      ['UpperLeg_R', -0.25 - swing],
-      ['LowerLeg_R', 0.55],
-      ['Spine', -0.1],
-    ]) {
-      const bn = bone(name)
-      if (bn) bn.rotation.x += 0.85 * (val - bn.rotation.x)
-    }
+    pose('Hips', legLag * 0.25, -reach * 0.22, reach * 0.12, 0.85)
+    pose('Spine', -0.15 + giantArch * 0.4 + twistTuck * 0.5, reach * 0.28, 0, 0.85)
+    pose('Chest', -0.12 + giantArch * 0.35, reach * 0.32, 0, 0.85)
+    pose('Head', 0.25 - swing * 0.3, -reach * 0.2, 0, 0.8)
+    pose('UpperArm_L', -2.95 + reach * 0.55 + twistTuck * 1.6, 0, 0.22, 0.9)
+    pose('LowerArm_L', -0.35 - Math.max(0, -reach) * 0.75 - twistTuck * 1.1, 0, 0, 0.9)
+    pose('UpperArm_R', -2.95 - reach * 0.55 + twistTuck * 1.6, 0, -0.22, 0.9)
+    pose('LowerArm_R', -0.35 - Math.max(0, reach) * 0.75 - twistTuck * 1.1, 0, 0, 0.9)
+    pose('UpperLeg_L', -0.2 + legLag - twistTuck * 1.1 + giantArch * 0.45, 0, 0.08, 0.85)
+    pose('LowerLeg_L', 0.55 + Math.max(0, legLag) * 0.75 + twistTuck * 1.2, 0, 0, 0.85)
+    pose('UpperLeg_R', -0.2 - legLag - twistTuck * 1.1 + giantArch * 0.45, 0, -0.08, 0.85)
+    pose('LowerLeg_R', 0.55 + Math.max(0, -legLag) * 0.75 + twistTuck * 1.2, 0, 0, 0.85)
+    pose('Foot_L', 0.45, 0, 0, 0.7)
+    pose('Foot_R', 0.45, 0, 0, 0.7)
     return
   }
 
-  // Side-vault over waist-high obstacle
+  // Side-vault (real 3-phase parkour speed vault: plant -> horizontal scissor pass -> squat-to-stand landing)
   if (vaultTimer > 0) {
     vaultTimer = Math.max(0, vaultTimer - dt)
-    const t = 1 - vaultTimer / 0.36
+    const t = 1 - vaultTimer / 0.42
     p.x += velocity.x * dt
     p.z += velocity.z * dt
-    p.y = vaultBaseY + Math.sin(t * Math.PI) * (vaultH + 0.34)
-    velocity.y = vaultTimer > 0 ? 0 : -1.5
-    ground = false
-    actions[0].weight = 0.2
-    actions[1].weight = 0
-    actions[2].weight = 0.8
-    mixer.update(dt * 0.2)
-    const arc = Math.sin(t * Math.PI)
-    pivot.position.y = 0.9
-    pivot.rotation.x = 0.28 * arc
-    pivot.rotation.y = 0
-    pivot.rotation.z = vaultSide * 0.95 * arc
-    const plantArm = vaultSide > 0 ? 'UpperArm_L' : 'UpperArm_R'
-    const freeArm = vaultSide > 0 ? 'UpperArm_R' : 'UpperArm_L'
-    for (const [name, val] of [
-      [plantArm, -1.55],
-      [freeArm, 0.9],
-      ['UpperLeg_L', -0.85],
-      ['LowerLeg_L', 1.1],
-      ['UpperLeg_R', -0.85],
-      ['LowerLeg_R', 1.1],
-      ['Spine', 0.35],
-    ]) {
-      const bn = bone(name)
-      if (bn) bn.rotation.x += arc * (val - bn.rotation.x)
+    let arcY = vaultBaseY + Math.sin(t * Math.PI) * (vaultH + 0.24)
+    // Never sink inside the vaulted structure: land on top of it with a squat-to-stand recovery
+    let topFloor = null
+    for (const f of floors) {
+      if (
+        f.y > vaultBaseY + 0.2 &&
+        f.y <= vaultBaseY + vaultH + 0.4 &&
+        Math.abs(p.x - f.x) < f.w / 2 + 0.16 &&
+        Math.abs(p.z - f.z) < f.d / 2 + 0.16
+      ) {
+        if (!topFloor || f.y > topFloor.y) topFloor = f
+      }
     }
-    return
+    if (topFloor && t > 0.5 && arcY <= topFloor.y) {
+      p.y = topFloor.y
+      velocity.y = 0
+      ground = true
+      vaultTimer = 0
+      vaultObs = null
+      landImpact = 0.95
+      pivot.rotation.set(0, 0, 0)
+    } else if (vaultTimer === 0) {
+      p.y = topFloor ? topFloor.y : vaultBaseY
+      velocity.y = 0
+      ground = true
+      vaultObs = null
+      landImpact = 0.95
+      pivot.rotation.set(0, 0, 0)
+    } else {
+      p.y = topFloor && t > 0.35 ? Math.max(arcY, topFloor.y) : arcY
+      velocity.y = 0
+      ground = false
+    }
+    if (vaultTimer === 0) {
+      // Fall through to normal ground squat-to-stand pose this frame
+    } else {
+      actions[0].weight = 0.1
+      actions[1].weight = 0
+      actions[2].weight = 0.9
+      mixer.update(dt * 0.15)
+      // 3-phase envelopes: plant (early), apex horizontal pass (mid), snap-down (late)
+      const pass = Math.sin(t * Math.PI)
+      const apex = Math.pow(pass, 0.75)
+      const plant = Math.sin(Math.min(1, t * 1.45) * Math.PI)
+      const snap = Math.max(0, (t - 0.65) / 0.35)
+      pivot.position.y = 0.9 - pass * 0.12
+      pivot.rotation.x = 0.48 * apex - snap * 0.2
+      pivot.rotation.y = -vaultSide * 0.45 * apex
+      pivot.rotation.z = vaultSide * 1.32 * apex * (1 - snap * 0.5)
+      const plantArm = vaultSide > 0 ? 'UpperArm_L' : 'UpperArm_R'
+      const plantFore = vaultSide > 0 ? 'LowerArm_L' : 'LowerArm_R'
+      const freeArm = vaultSide > 0 ? 'UpperArm_R' : 'UpperArm_L'
+      const freeFore = vaultSide > 0 ? 'LowerArm_R' : 'LowerArm_L'
+      const leadLeg = vaultSide > 0 ? 'UpperLeg_R' : 'UpperLeg_L'
+      const leadShin = vaultSide > 0 ? 'LowerLeg_R' : 'LowerLeg_L'
+      const trailLeg = vaultSide > 0 ? 'UpperLeg_L' : 'UpperLeg_R'
+      const trailShin = vaultSide > 0 ? 'LowerLeg_L' : 'LowerLeg_R'
+      // Hips pike and twist sideways; chest & head stay looking forward along the run
+      pose('Hips', 0.35 * apex, vaultSide * 0.75 * apex, -vaultSide * 0.35 * apex, pass)
+      pose('Spine', 0.45 * apex, -vaultSide * 0.35 * apex, -vaultSide * 0.3 * apex, pass)
+      pose('Chest', 0.25 * apex, -vaultSide * 0.45 * apex, 0, pass)
+      pose('Head', -0.35 * apex, vaultSide * 0.5 * apex, -vaultSide * 0.75 * apex, pass)
+      // Planted arm extends straight down from the horizontal torso onto the barrier (T-pose rz=0 points down!)
+      pose(plantArm, -0.35 * plant, 0, 0, Math.max(plant, 0.25))
+      pose(plantFore, 0, 0, 0, plant)
+      // Free arm drives forward & bent like a sprinter's counterbalance
+      pose(freeArm, -0.95 * apex + 0.6 * snap, null, null, pass)
+      pose(freeFore, -1.35 * apex, null, null, pass)
+      // Scissored parkour legs: lead knee drives high & tucked, trail leg whips behind then snaps down
+      pose(leadLeg, -1.55 * apex * (1 - snap * 0.6), 0, -vaultSide * 0.35 * apex, pass)
+      pose(leadShin, 1.75 * apex * (1 - snap * 0.5), 0, 0, pass)
+      pose(trailLeg, -0.85 * apex + 0.45 * snap, 0, -vaultSide * 0.25 * apex, pass)
+      pose(trailShin, 1.35 * apex * (1 - snap * 0.7), 0, 0, pass)
+      pose('Foot_L', 0.35, 0, 0, pass)
+      pose('Foot_R', 0.35, 0, 0, pass)
+      return
+    }
   }
 
-  // Check if player triggers a side-vault over a nearby vault obstacle
+  // Automatic side-vault when jumping near/next to any waist-high barrier, vent, or block
   if ((buffer > 0 || flipBuffer > 0 || boost > 0.18) && ground) {
     const dirX = move.lengthSq() ? move.x : Math.sin(yaw),
       dirZ = move.lengthSq() ? move.z : -Math.cos(yaw)
-    for (const v of vaults) {
+    for (const f of floors) {
+      const h = f.y - p.y
       if (
-        Math.abs(p.y - v.y) < 0.45 &&
-        Math.abs(p.x - v.x) < v.w / 2 + 1.05 &&
-        Math.abs(p.z - v.z) < v.d / 2 + 1.05
+        h >= 0.65 &&
+        h <= 1.55 &&
+        Math.abs(p.x - f.x) < f.w / 2 + 1.25 &&
+        Math.abs(p.z - f.z) < f.d / 2 + 1.25
       ) {
-        const toX = v.x - p.x,
-          toZ = v.z - p.z
-        if (toX * dirX + toZ * dirZ > 0.05) {
-          vaultTimer = 0.36
-          vaultBaseY = v.y
-          vaultH = v.h
-          vaultSide = (dirX * toZ - dirZ * toX) >= 0 ? 1 : -1
-          velocity.x = dirX * 9.8
-          velocity.z = dirZ * 9.8
+        const toX = f.x - p.x,
+          toZ = f.z - p.z
+        if (toX * dirX + toZ * dirZ > -0.15) {
+          vaultTimer = 0.42
+          vaultBaseY = p.y
+          vaultH = h
+          vaultObs = f
+          vaultSide = dirX * toZ - dirZ * toX >= 0 ? 1 : -1
+          velocity.x = dirX * 8.4
+          velocity.z = dirZ * 8.4
           velocity.y = 0
           ground = false
           sliding = false
@@ -867,7 +946,8 @@ function tick(dt) {
 
   if (ground) grace = 0.105
   else grace -= dt
-  // Ground jump, ground backflip/salto, or air double-jump/salto
+  // Ground jump, automatic backflip/slide-salto, or air double-jump/salto
+  const flatSpeedNow = Math.hypot(velocity.x, velocity.z)
   if (flipBuffer > 0 && grace > 0) {
     velocity.y = 9.8
     salto = 0.62
@@ -882,7 +962,19 @@ function tick(dt) {
     grace = buffer = flipBuffer = 0
     showTrick(saltoDir < 0 ? 'BACKFLIP!' : 'FRONT SALTO!')
   } else if (buffer > 0 && grace > 0) {
-    velocity.y = sliding ? 9.6 : 9
+    if (forward < 0) {
+      velocity.y = 9.6
+      salto = 0.6
+      saltoDir = -1
+      showTrick('BACKFLIP!')
+    } else if (sliding && flatSpeedNow > 6.5) {
+      velocity.y = 9.8
+      salto = 0.6
+      saltoDir = 1
+      showTrick('SLIDE SALTO!')
+    } else {
+      velocity.y = sliding ? 9.6 : 9
+    }
     ground = false
     activeRamp = null
     sliding = false
@@ -961,6 +1053,8 @@ function tick(dt) {
       }
   }
   const prev = p.y
+  const prevVelY = velocity.y
+  const wasGround = ground
   const wasRamp = activeRamp
   velocity.y -= 23 * dt
   p.y += velocity.y * dt
@@ -1030,9 +1124,12 @@ function tick(dt) {
       }
   }
   if (ground) {
+    if (!wasGround && prevVelY < -4.5)
+      landImpact = Math.min(1, Math.abs(prevVelY) / 13.5)
     flipped = false
     if (!boost) dashed = false
   }
+  landImpact = T.MathUtils.damp(landImpact, 0, 11, dt)
   const minY = Math.min(
     route[stage][1],
     route[stage + 1]?.[1] ?? route[stage][1],
@@ -1048,40 +1145,119 @@ function tick(dt) {
     }
   }
   const speed = Math.hypot(velocity.x, velocity.z)
+  let yawDelta = 0
   if (speed > 0.2 && (!turn || move.lengthSq() || !ground || sliding)) {
     const delta = Math.atan2(velocity.x, velocity.z) - player.rotation.y
-    player.rotation.y +=
-      Math.atan2(Math.sin(delta), Math.cos(delta)) * (1 - Math.exp(-18 * dt))
+    yawDelta = Math.atan2(Math.sin(delta), Math.cos(delta))
+    player.rotation.y += yawDelta * (1 - Math.exp(-18 * dt))
   }
+  const targetLean = T.MathUtils.clamp(
+    yawDelta * Math.min(speed / 6, 1.2) * 0.45,
+    -0.38,
+    0.38,
+  )
+  turnLean = T.MathUtils.damp(turnLean, targetLean, 10, dt)
   const run = sliding ? 0 : Math.min(speed / 5, 1)
   actions[0].weight = 1 - run
   actions[1].weight = 0
   actions[2].weight = run
-  mixer.update(dt * (ground && !sliding ? 1.27 : 0.18))
+  mixer.update(dt * (ground && !sliding ? 1.27 + speed * 0.04 : 0.18))
   air = T.MathUtils.damp(air, ground ? 0 : 1, 17, dt)
   slideBlend = T.MathUtils.damp(slideBlend, sliding ? 1 : 0, 14, dt)
   const saltoPhase = salto ? 1 - salto / 0.62 : 0
+  const tuck = salto ? Math.pow(Math.sin(Math.min(1, saltoPhase) * Math.PI), 0.75) : 0
+  const spinTuck = spin ? Math.sin((1 - spin / 0.52) * Math.PI) : 0
   pivot.rotation.y = spin ? Math.PI * 2 * (1 - spin / 0.52) : 0
-  pivot.rotation.z = T.MathUtils.damp(pivot.rotation.z, 0, 16, dt)
+  pivot.rotation.z = T.MathUtils.damp(
+    pivot.rotation.z,
+    -turnLean * (sliding ? 1.35 : 0.75),
+    14,
+    dt,
+  )
   pivot.rotation.x = salto
     ? saltoDir * Math.PI * 2 * saltoPhase
-    : boost * 0.95 - slideBlend * 0.72
-  pivot.position.y = 0.9 - slideBlend * 0.32
-  const tuck = salto ? Math.sin(Math.min(1, saltoPhase) * Math.PI) : 0
-  for (const [name, airVal, slideVal, tuckVal] of [
-    ['UpperLeg_L', -1.1, -1.25, -1.45],
-    ['LowerLeg_L', 1.25, 0.2, 1.95],
-    ['UpperLeg_R', 0.45, -0.55, -1.45],
-    ['LowerLeg_R', 0.82, 1.45, 1.95],
-    ['UpperArm_L', 0.95, -0.75, -0.9],
-    ['UpperArm_R', -0.95, -0.75, -0.9],
-    ['Spine', 0.22, -0.25, 0.75],
-  ]) {
-    const b = bone(name)
-    if (!b) continue
-    b.rotation.x += air * (airVal - b.rotation.x)
-    b.rotation.x += slideBlend * (slideVal - b.rotation.x)
-    b.rotation.x += tuck * (tuckVal - b.rotation.x)
+    : boost * 1.05 - slideBlend * 0.36 + landImpact * 0.28 + run * 0.08
+  pivot.position.y = 0.9 - slideBlend * 0.42 - landImpact * 0.24
+
+  // Dynamic air pose: rising (knees up, arms up) vs falling (reaching for landing)
+  if (air > 0.01) {
+    const rise = T.MathUtils.clamp(velocity.y / 9, -1, 1)
+    const flutter = Math.sin(elapsed * 11) * 0.14
+    pose('Spine', 0.22 - rise * 0.25, 0, -turnLean * 0.4, air)
+    pose('Chest', 0.15 - rise * 0.2, 0, -turnLean * 0.4, air)
+    pose('Head', -0.15 - rise * 0.25, 0, 0, air)
+    pose('UpperLeg_L', -0.95 - rise * 0.35, 0, 0.08, air)
+    pose('LowerLeg_L', 1.15 + rise * 0.45, 0, 0, air)
+    pose('UpperLeg_R', 0.35 - rise * 0.55, 0, -0.08, air)
+    pose('LowerLeg_R', 0.75 + rise * 0.35, 0, 0, air)
+    pose('UpperArm_L', -0.55 - rise * 0.85 + flutter, null, null, air)
+    pose('LowerArm_L', -0.85, null, null, air)
+    pose('UpperArm_R', -0.35 - rise * 0.75 - flutter, null, null, air)
+    pose('LowerArm_R', -0.75, null, null, air)
+  }
+
+  // Expressive cannonball tuck for backflips & front saltos
+  if (tuck > 0.01) {
+    const curl = saltoDir > 0 ? 1 : -1
+    pose('Spine', 0.65 * curl, 0, 0, tuck)
+    pose('Chest', 0.55 * curl, 0, 0, tuck)
+    pose('Head', 0.45 * curl, 0, 0, tuck)
+    pose('UpperLeg_L', -1.85, 0, null, tuck)
+    pose('LowerLeg_L', 2.25, 0, null, tuck)
+    pose('UpperLeg_R', -1.85, 0, null, tuck)
+    pose('LowerLeg_R', 2.25, 0, null, tuck)
+    pose('UpperArm_L', -1.15, null, null, tuck)
+    pose('LowerArm_L', -1.65, null, null, tuck)
+    pose('UpperArm_R', -1.15, null, null, tuck)
+    pose('LowerArm_R', -1.65, null, null, tuck)
+  }
+
+  // Tighter athletic spin pose on 360 double-jump
+  if (spinTuck > 0.01) {
+    pose('UpperArm_L', -0.9, null, null, spinTuck)
+    pose('LowerArm_L', -1.4, null, null, spinTuck)
+    pose('UpperArm_R', -0.9, null, null, spinTuck)
+    pose('LowerArm_R', -1.4, null, null, spinTuck)
+    pose('UpperLeg_L', -1.1, 0, null, spinTuck)
+    pose('LowerLeg_L', 1.45, 0, null, spinTuck)
+  }
+
+  // Sleek grounded parkour slide pose (low knee/boot slide, arms bent for balance)
+  if (slideBlend > 0.01) {
+    pose('Hips', 0.05, 0.25, -turnLean * 0.3, slideBlend)
+    pose('Spine', 0.15, -0.15, -turnLean * 0.2, slideBlend)
+    pose('Chest', 0.12, -0.15, 0, slideBlend)
+    pose('Head', 0.15, -0.1, 0, slideBlend)
+    // Front leg forward & slightly bent skimming the surface; back leg tucked under
+    pose('UpperLeg_L', -0.78, 0, null, slideBlend)
+    pose('LowerLeg_L', 0.38, 0, null, slideBlend)
+    pose('Foot_L', -0.2, 0, null, slideBlend)
+    pose('UpperLeg_R', 0.28, 0, null, slideBlend)
+    pose('LowerLeg_R', 1.65, 0, null, slideBlend)
+    // Keep arms down (preserve idle rz) and bent cleanly for balance
+    pose('UpperArm_L', -0.55, null, null, slideBlend)
+    pose('LowerArm_L', -0.95, null, null, slideBlend)
+    pose('UpperArm_R', 0.45, null, null, slideBlend)
+    pose('LowerArm_R', -0.85, null, null, slideBlend)
+  }
+
+  // Landing impact squash & knee absorption
+  if (landImpact > 0.01 && ground && !sliding) {
+    pose('Spine', 0.55, 0, 0, landImpact * 0.85)
+    pose('Chest', 0.35, 0, 0, landImpact * 0.85)
+    pose('Head', -0.35, 0, 0, landImpact * 0.7)
+    pose('UpperLeg_L', -1.05, 0, 0.12, landImpact * 0.85)
+    pose('LowerLeg_L', 1.55, 0, 0, landImpact * 0.85)
+    pose('UpperLeg_R', -0.85, 0, -0.12, landImpact * 0.85)
+    pose('LowerLeg_R', 1.35, 0, 0, landImpact * 0.85)
+    pose('UpperArm_L', 0.45, 0, 0.75, landImpact * 0.8)
+    pose('UpperArm_R', 0.45, 0, -0.75, landImpact * 0.8)
+  }
+
+  // Subtle upper-body turn banking while running
+  if (ground && !sliding && Math.abs(turnLean) > 0.02) {
+    pose('Spine', null, null, -turnLean * 0.55, 0.5)
+    pose('Chest', null, -turnLean * 0.4, -turnLean * 0.55, 0.5)
   }
 }
 reset()
