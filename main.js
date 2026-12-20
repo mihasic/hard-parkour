@@ -89,10 +89,121 @@ const steel = 0x465059,
   trim = 0xbcb8af,
   black = 0x22292c,
   paint = 0xffac20
-const floors = []
+const floors = [],
+  ramps = [],
+  pads = [],
+  monkeyBars = [],
+  vaults = []
 function slab(x, y, z, w, d, h = 0.25, color = trim) {
   floors.push({ x, y, z, w, d })
   box(x, y - h / 2, z, w, h, d, color)
+}
+function vaultBox(x, y, z, w, d, h = 1.05) {
+  slab(x, y + h, z, w, d, h, 0x7b858c)
+  box(x, y + h + 0.015, z, w + 0.04, 0.04, d + 0.04, paint)
+  vaults.push({ x, y, z, w, d, h })
+}
+function monkeyBar(x, y, z, length, axis = 'z') {
+  const alongZ = axis === 'z'
+  const w = alongZ ? 1.3 : length,
+    d = alongZ ? length : 1.3
+  monkeyBars.push({ x, y, z, w, d, length, axis })
+  // Parallel overhead rails
+  for (const s of [-0.62, 0.62]) {
+    box(
+      x + (alongZ ? s : 0),
+      y,
+      z + (alongZ ? 0 : s),
+      alongZ ? 0.08 : length,
+      0.08,
+      alongZ ? length : 0.08,
+      steel,
+    )
+    // End support posts
+    for (const end of [-length / 2, length / 2])
+      box(
+        x + (alongZ ? s : end),
+        y - 1.45,
+        z + (alongZ ? end : s),
+        0.09,
+        2.9,
+        0.09,
+        steel,
+      )
+  }
+  // Overhead rungs
+  for (let t = -length / 2 + 0.45; t <= length / 2 - 0.35; t += 0.85)
+    box(
+      x + (alongZ ? 0 : t),
+      y,
+      z + (alongZ ? t : 0),
+      alongZ ? 1.24 : 0.06,
+      0.06,
+      alongZ ? 0.06 : 1.24,
+      paint,
+    )
+}
+function rampY(r, px, pz) {
+  return r.y + (px - r.x) * r.slopeX + (pz - r.z) * r.slopeZ
+}
+function ramp(x, y, z, w, d, slopeX = 0, slopeZ = 0, color = 0x56748a, slick = true) {
+  ramps.push({ x, y, z, w, d, slopeX, slopeZ, slick })
+  const lenX = w * Math.hypot(1, slopeX),
+    lenZ = d * Math.hypot(1, slopeZ)
+  const g = new T.Group()
+  g.position.set(x, y - 0.11, z)
+  g.rotation.z = Math.atan(slopeX)
+  g.rotation.x = -Math.atan(slopeZ)
+  const deck = new T.Mesh(
+    new T.BoxGeometry(lenX, 0.22, lenZ),
+    new T.MeshStandardMaterial({
+      color,
+      metalness: slick ? 0.35 : 0.08,
+      roughness: slick ? 0.24 : 0.78,
+    }),
+  )
+  deck.castShadow = deck.receiveShadow = true
+  g.add(deck)
+  const railMat = new T.MeshStandardMaterial({ color: paint })
+  const alongX = Math.abs(slopeX) >= Math.abs(slopeZ)
+  for (const s of [-1, 1]) {
+    const railMesh = new T.Mesh(
+      new T.BoxGeometry(
+        alongX ? lenX : 0.12,
+        0.08,
+        alongX ? 0.12 : lenZ,
+      ),
+      railMat,
+    )
+    railMesh.position.set(
+      alongX ? 0 : s * (lenX / 2 - 0.06),
+      0.13,
+      alongX ? s * (lenZ / 2 - 0.06) : 0,
+    )
+    railMesh.castShadow = railMesh.receiveShadow = true
+    g.add(railMesh)
+  }
+  scene.add(g)
+}
+function pad(x, y, z, boostY = 14.5, boostX = 0, boostZ = 0) {
+  pads.push({ x, y, z, boostY, boostX, boostZ })
+  const base = new T.Mesh(
+    new T.CylinderGeometry(1.15, 1.3, 0.2, 24),
+    new T.MeshStandardMaterial({ color: steel, metalness: 0.4, roughness: 0.4 }),
+  )
+  base.position.set(x, y + 0.1, z)
+  base.castShadow = base.receiveShadow = true
+  scene.add(base)
+  const top = new T.Mesh(
+    new T.CylinderGeometry(0.92, 0.92, 0.08, 24),
+    new T.MeshStandardMaterial({
+      color: 0x38d9ff,
+      emissive: 0x1688aa,
+      emissiveIntensity: 0.7,
+    }),
+  )
+  top.position.set(x, y + 0.22, z)
+  scene.add(top)
 }
 function building(x, y, z, w, d, near = true) {
   const h = y + 27
@@ -280,6 +391,28 @@ for (const [x, y, z, w, d] of [
   }
 }
 slab(-8, 2.4, -14, 5, 0.65, 0.25, 0x964533)
+// Inclined slide ramps, sloped skylights, and launch pads.
+ramp(-19.2, 1.0, 2.5, 3.2, 10, 0, 0.6, 0x4f7894, true) // West slide chute (y=4 -> y=-2)
+ramp(-8.0, 2.0, 12.0, 4.4, 3.2, -0.82, 0, 0x5c7c92, true) // West-to-center steep slide
+ramp(8.25, 1.0, 15.0, 4.7, 3.6, 0.43, 0, 0x56748a, true) // East-to-center long slide
+ramp(18.5, 1.5, -7.0, 2.8, 4.5, 0, -0.24, 0x56748a, true) // North-to-east slide bridge
+ramp(3.6, 1.25, -2.5, 2.6, 4.4, 0, -0.32, 0x6c7c86, false) // Center launch ramp
+// Pitched glass skylight on northeast roof
+ramp(14.0, 2.75, -13.0, 5.2, 3.2, 0, -0.45, 0x6ea6c4, true)
+ramp(14.0, 2.75, -16.2, 5.2, 3.2, 0, 0.45, 0x6ea6c4, true)
+// Launch pads to vault out of the deep west pit and onto high roofs
+pad(-16, -2, -3.5, 14.8, 0, -8.5)
+pad(16, 1, -2.5, 11.2, 0, 5.5)
+// Monkey bars spanning rooftop gaps and lanes
+monkeyBar(-2.2, 3.1, 7.5, 6.4, 'z') // East start gap
+monkeyBar(8.0, 4.2, -12.5, 6.4, 'x') // North bridge lane
+monkeyBar(-12.5, 5.3, -7.5, 6.4, 'z') // West high lane
+// Side-vault parkour barriers (amber-topped waist-high obstacles)
+vaultBox(0, 0, 12.2, 3.6, 0.55)
+vaultBox(0, 0.55, -2.0, 3.6, 0.55)
+vaultBox(2.2, 1, -15.0, 0.55, 3.6)
+vaultBox(16, 1, -1.5, 3.6, 0.55)
+vaultBox(-16, 4, 15.5, 3.6, 0.55)
 for (const [color, list] of batches) {
   const m = new T.InstancedMesh(
     cube,
@@ -310,13 +443,43 @@ const west = [
   [-8, 2.4, -14],
   [0, 1, -15],
 ]
-const courses = [east, west, [...east.slice().reverse(), ...west.slice(1)]]
+const slopes = [
+  [-19, 4, 14],
+  [-16, -2, 0],
+  [-16, 3, -15],
+  [0, 1, -15],
+  [14, 2, -14.6],
+  [16, 1, 0],
+  [16, 2, 15],
+  [0, 0, 15],
+]
+const courses = [
+  east,
+  west,
+  [...east.slice().reverse(), ...west.slice(1)],
+  slopes,
+]
 let route = east,
   recordKey = 'highline',
   boost = 0,
   spin = 0,
+  salto = 0,
+  saltoDir = 1,
   flipped = false,
-  dashed = false
+  dashed = false,
+  sliding = false,
+  slideBlend = 0,
+  activeRamp = null,
+  activeBar = null,
+  barPhase = 0,
+  barCooldown = 0,
+  barTrick = 0,
+  barTrickKind = 0,
+  vaultTimer = 0,
+  vaultSide = 1,
+  vaultBaseY = 0,
+  vaultH = 1.05,
+  trickTimer = 0
 const marker = new T.Group()
 scene.add(marker)
 const glow = new T.MeshBasicMaterial({ color: 0xffb400 })
@@ -329,9 +492,13 @@ ring.position.y = 0.025
 marker.add(ring)
 const player = new T.Group()
 scene.add(player)
+const pivot = new T.Group()
+pivot.position.y = 0.9
+player.add(pivot)
 const gltf = await new GLTFLoader().loadAsync('./runner.glb')
 const model = gltf.scene
-player.add(model)
+model.position.y = -0.9
+pivot.add(model)
 model.traverse((m) => {
   if (m.isMesh) {
     m.castShadow = m.receiveShadow = true
@@ -344,17 +511,25 @@ const bone = (name) => model.getObjectByName(name)
 const keys = new Set(),
   velocity = new V(),
   p = player.position,
-  menu = $('menu')
+  menu = $('menu'),
+  trickEl = $('trick')
 let stage = 0,
   yaw = 0,
   pitch = 0.23,
   ground = true,
   grace = 0,
   buffer = 0,
+  flipBuffer = 0,
   elapsed = 0,
   running = false,
   finished = false,
   air = 0
+function showTrick(label) {
+  if (!trickEl) return
+  trickEl.textContent = label
+  trickEl.classList.add('show')
+  trickTimer = 0.95
+}
 function clock(t) {
   const digits = (n) => String(Math.floor(n)).padStart(2, '0')
   return digits(t / 60) + ':' + digits(t % 60) + '.' + digits((t * 100) % 100)
@@ -375,9 +550,26 @@ function reset() {
   p.set(...route[stage])
   velocity.set(0, 0, 0)
   ground = true
-  buffer = air = spin = boost = 0
+  activeRamp = null
+  activeBar = null
+  sliding = false
+  buffer =
+    flipBuffer =
+    air =
+    spin =
+    salto =
+    boost =
+    slideBlend =
+    barPhase =
+    barCooldown =
+    barTrick =
+    vaultTimer =
+    trickTimer =
+      0
   flipped = dashed = false
-  model.rotation.y = 0
+  pivot.rotation.set(0, 0, 0)
+  pivot.position.y = 0.9
+  if (trickEl) trickEl.classList.remove('show')
   const [x, , z] = route[stage + 1]
   yaw = Math.atan2(x - p.x, p.z - z)
   player.rotation.y = Math.PI - yaw
@@ -402,6 +594,7 @@ function start(index) {
     'EAST · CLASSIC',
     'WEST · HARD',
     'CIRCUIT · EXPERT',
+    'SLOPES · ACROBAT',
   ][index]
   document
     .querySelectorAll('[data-course]')
@@ -425,7 +618,7 @@ function clearInput() {
   keys.clear()
   held.clear()
   drag = null
-  buffer = 0
+  buffer = flipBuffer = 0
   document
     .querySelectorAll('.pressed')
     .forEach((b) => b.classList.remove('pressed'))
@@ -433,11 +626,13 @@ function clearInput() {
 function press(code) {
   if (code === 'KeyR') reset()
   if (code === 'Space') buffer = 0.14
+  if (code === 'KeyF') flipBuffer = 0.14
   if (code === 'ShiftLeft' || code === 'ShiftRight') {
     if (!dashed) {
       boost = 0.27
       dashed = true
       running = true
+      showTrick('DASH')
     }
   }
 }
@@ -506,35 +701,252 @@ function tick(dt) {
   const move = new V(Number(down('KeyD')) - Number(down('KeyA')), 0, -forward)
     .normalize()
     .applyAxisAngle(new V(0, 1, 0), -yaw)
+  const slideKey = down('KeyC') || down('ControlLeft') || down('ControlRight')
   if (boost > 0 && !move.lengthSq()) move.set(Math.sin(yaw), 0, -Math.cos(yaw))
-  if (turn && !move.lengthSq() && ground) player.rotation.y = Math.PI - yaw
-  if (move.lengthSq() || buffer > 0) running = true
+  if (turn && !move.lengthSq() && ground && !sliding)
+    player.rotation.y = Math.PI - yaw
+  if (move.lengthSq() || buffer > 0 || flipBuffer > 0) running = true
   if (running) elapsed += dt
+  if (trickTimer > 0) {
+    trickTimer -= dt
+    if (trickTimer <= 0 && trickEl) trickEl.classList.remove('show')
+  }
+  barCooldown = Math.max(0, barCooldown - dt)
+  barTrick = Math.max(0, barTrick - dt)
+
+  // Monkey bar swinging & bar tricks
+  if (activeBar) {
+    const b = activeBar
+    const alongZ = b.axis === 'z'
+    const dirInput = alongZ ? move.z : move.x
+    const spd =
+      (barTrick > 0 ? 10.5 : 6.6) *
+      (dirInput ? Math.sign(dirInput) : Math.sign(alongZ ? velocity.z : velocity.x) || 1)
+    const targetVel = dirInput || barTrick > 0 ? spd : 0
+    if (alongZ) {
+      velocity.z = T.MathUtils.damp(velocity.z, targetVel, 12, dt)
+      velocity.x = T.MathUtils.damp(velocity.x, (b.x - p.x) * 8, 14, dt)
+    } else {
+      velocity.x = T.MathUtils.damp(velocity.x, targetVel, 12, dt)
+      velocity.z = T.MathUtils.damp(velocity.z, (b.z - p.z) * 8, 14, dt)
+    }
+    p.x += velocity.x * dt
+    p.z += velocity.z * dt
+    p.y = b.y - 1.72
+    velocity.y = 0
+    barPhase += dt * (Math.abs(alongZ ? velocity.z : velocity.x) * 1.45 + 2.2)
+
+    if (flipBuffer > 0 && barTrick <= 0) {
+      barTrick = 0.54
+      barTrickKind = 1
+      flipBuffer = 0
+      showTrick('BAR GIANT!')
+    } else if (boost > 0 && barTrick <= 0) {
+      barTrick = 0.44
+      barTrickKind = 2
+      boost = 0
+      showTrick('LACHE TWIST!')
+    } else if (buffer > 0) {
+      velocity.y = 9.2
+      if (alongZ) velocity.z *= 1.25
+      else velocity.x *= 1.25
+      activeBar = null
+      barCooldown = 0.35
+      flipped = false
+      buffer = 0
+      showTrick('LACHE JUMP!')
+    } else {
+      const dist = alongZ ? Math.abs(p.z - b.z) : Math.abs(p.x - b.x)
+      if (dist > b.length / 2 + 0.15) {
+        activeBar = null
+        barCooldown = 0.32
+        velocity.y = 5.4
+        flipped = false
+      }
+    }
+    buffer -= dt
+    flipBuffer -= dt
+    const barSpd = Math.hypot(velocity.x, velocity.z)
+    if (barSpd > 0.2) {
+      const delta = Math.atan2(velocity.x, velocity.z) - player.rotation.y
+      player.rotation.y +=
+        Math.atan2(Math.sin(delta), Math.cos(delta)) * (1 - Math.exp(-16 * dt))
+    }
+    actions[0].weight = 1
+    actions[1].weight = actions[2].weight = 0
+    mixer.update(dt * 0.25)
+    const swing = Math.sin(barPhase) * 0.42
+    const trickProg = barTrick
+      ? 1 - barTrick / (barTrickKind === 1 ? 0.54 : 0.44)
+      : 0
+    pivot.position.y = 0.9
+    pivot.rotation.z = 0
+    pivot.rotation.x =
+      barTrick && barTrickKind === 1 ? -Math.PI * 2 * trickProg : swing * 0.55
+    pivot.rotation.y =
+      barTrick && barTrickKind === 2 ? Math.PI * 2 * trickProg : 0
+    for (const [name, val] of [
+      ['UpperArm_L', -2.85 + Math.sin(barPhase) * 0.35],
+      ['UpperArm_R', -2.85 - Math.sin(barPhase) * 0.35],
+      ['UpperLeg_L', -0.25 + swing],
+      ['LowerLeg_L', 0.55],
+      ['UpperLeg_R', -0.25 - swing],
+      ['LowerLeg_R', 0.55],
+      ['Spine', -0.1],
+    ]) {
+      const bn = bone(name)
+      if (bn) bn.rotation.x += 0.85 * (val - bn.rotation.x)
+    }
+    return
+  }
+
+  // Side-vault over waist-high obstacle
+  if (vaultTimer > 0) {
+    vaultTimer = Math.max(0, vaultTimer - dt)
+    const t = 1 - vaultTimer / 0.36
+    p.x += velocity.x * dt
+    p.z += velocity.z * dt
+    p.y = vaultBaseY + Math.sin(t * Math.PI) * (vaultH + 0.34)
+    velocity.y = vaultTimer > 0 ? 0 : -1.5
+    ground = false
+    actions[0].weight = 0.2
+    actions[1].weight = 0
+    actions[2].weight = 0.8
+    mixer.update(dt * 0.2)
+    const arc = Math.sin(t * Math.PI)
+    pivot.position.y = 0.9
+    pivot.rotation.x = 0.28 * arc
+    pivot.rotation.y = 0
+    pivot.rotation.z = vaultSide * 0.95 * arc
+    const plantArm = vaultSide > 0 ? 'UpperArm_L' : 'UpperArm_R'
+    const freeArm = vaultSide > 0 ? 'UpperArm_R' : 'UpperArm_L'
+    for (const [name, val] of [
+      [plantArm, -1.55],
+      [freeArm, 0.9],
+      ['UpperLeg_L', -0.85],
+      ['LowerLeg_L', 1.1],
+      ['UpperLeg_R', -0.85],
+      ['LowerLeg_R', 1.1],
+      ['Spine', 0.35],
+    ]) {
+      const bn = bone(name)
+      if (bn) bn.rotation.x += arc * (val - bn.rotation.x)
+    }
+    return
+  }
+
+  // Check if player triggers a side-vault over a nearby vault obstacle
+  if ((buffer > 0 || flipBuffer > 0 || boost > 0.18) && ground) {
+    const dirX = move.lengthSq() ? move.x : Math.sin(yaw),
+      dirZ = move.lengthSq() ? move.z : -Math.cos(yaw)
+    for (const v of vaults) {
+      if (
+        Math.abs(p.y - v.y) < 0.45 &&
+        Math.abs(p.x - v.x) < v.w / 2 + 1.05 &&
+        Math.abs(p.z - v.z) < v.d / 2 + 1.05
+      ) {
+        const toX = v.x - p.x,
+          toZ = v.z - p.z
+        if (toX * dirX + toZ * dirZ > 0.05) {
+          vaultTimer = 0.36
+          vaultBaseY = v.y
+          vaultH = v.h
+          vaultSide = (dirX * toZ - dirZ * toX) >= 0 ? 1 : -1
+          velocity.x = dirX * 9.8
+          velocity.z = dirZ * 9.8
+          velocity.y = 0
+          ground = false
+          sliding = false
+          buffer = flipBuffer = 0
+          showTrick('SIDE VAULT!')
+          return
+        }
+      }
+    }
+  }
+
   if (ground) grace = 0.105
   else grace -= dt
-  if (buffer > 0 && grace > 0) {
-    velocity.y = 9
+  // Ground jump, ground backflip/salto, or air double-jump/salto
+  if (flipBuffer > 0 && grace > 0) {
+    velocity.y = 9.8
+    salto = 0.62
+    saltoDir = forward > 0 ? 1 : -1
+    if (saltoDir < 0 && !move.lengthSq()) {
+      velocity.x -= Math.sin(yaw) * 3.2
+      velocity.z += Math.cos(yaw) * 3.2
+    }
     ground = false
+    activeRamp = null
+    sliding = false
+    grace = buffer = flipBuffer = 0
+    showTrick(saltoDir < 0 ? 'BACKFLIP!' : 'FRONT SALTO!')
+  } else if (buffer > 0 && grace > 0) {
+    velocity.y = sliding ? 9.6 : 9
+    ground = false
+    activeRamp = null
+    sliding = false
     grace = buffer = 0
-  } else if (buffer > 0 && !ground && !flipped) {
-    velocity.y = 7.6
-    spin = 0.52
+  } else if ((buffer > 0 || flipBuffer > 0) && !ground && !flipped) {
+    velocity.y = 7.8
     flipped = true
-    buffer = 0
+    if (flipBuffer > 0 || forward !== 0) {
+      salto = 0.56
+      saltoDir = forward > 0 ? 1 : -1
+      showTrick(saltoDir < 0 ? 'AIR BACKFLIP!' : 'AIR SALTO!')
+    } else {
+      spin = 0.52
+      showTrick('360 SPIN!')
+    }
+    buffer = flipBuffer = 0
   }
   buffer -= dt
+  flipBuffer -= dt
   boost = Math.max(0, boost - dt)
   spin = Math.max(0, spin - dt)
-  model.rotation.y = spin ? Math.PI * 2 * (1 - spin / 0.52) : 0
-  model.rotation.x = boost * 0.95
-  const accel = boost ? 32 : ground ? 18 : move.lengthSq() ? 6 : 2
+  salto = Math.max(0, salto - dt)
+
+  // Determine if sliding on an inclined surface or crouch-sliding
+  const slopeMag = activeRamp
+    ? Math.hypot(activeRamp.slopeX, activeRamp.slopeZ)
+    : 0
+  const onSlideSlope =
+    ground && activeRamp && (activeRamp.slick || slideKey) && slopeMag > 0.18
+  const flatSpeed = Math.hypot(velocity.x, velocity.z)
+  sliding = Boolean(
+    onSlideSlope || (ground && slideKey && flatSpeed > 3.2 && !boost),
+  )
+
+  if (onSlideSlope) {
+    const downX = -activeRamp.slopeX / slopeMag
+    const downZ = -activeRamp.slopeZ / slopeMag
+    const slideAccel = (activeRamp.slick ? 24 : 16) * Math.min(slopeMag, 1)
+    velocity.x += downX * slideAccel * dt
+    velocity.z += downZ * slideAccel * dt
+    // Allow steering perpendicular to / along the slope while sliding
+    velocity.x += move.x * 9 * dt
+    velocity.z += move.z * 9 * dt
+    const maxSlide = slideKey ? 16.5 : 14
+    const cur = Math.hypot(velocity.x, velocity.z)
+    if (cur > maxSlide) {
+      velocity.x *= maxSlide / cur
+      velocity.z *= maxSlide / cur
+    }
+  } else if (sliding) {
+    velocity.x = T.MathUtils.damp(velocity.x, 0, 2.2, dt)
+    velocity.z = T.MathUtils.damp(velocity.z, 0, 2.2, dt)
+  } else {
+    const accel = boost ? 32 : ground ? 18 : move.lengthSq() ? 6 : 2
+    for (const a of ['x', 'z'])
+      velocity[a] = T.MathUtils.damp(
+        velocity[a],
+        move[a] * (boost ? 13 : 7.8),
+        accel,
+        dt,
+      )
+  }
+
   for (const a of ['x', 'z']) {
-    velocity[a] = T.MathUtils.damp(
-      velocity[a],
-      move[a] * (boost ? 13 : 7.8),
-      accel,
-      dt,
-    )
     const old = p[a]
     p[a] += velocity[a] * dt
     for (const f of floors)
@@ -549,12 +961,14 @@ function tick(dt) {
       }
   }
   const prev = p.y
+  const wasRamp = activeRamp
   velocity.y -= 23 * dt
   p.y += velocity.y * dt
   ground = false
+  activeRamp = null
   for (const f of floors)
     if (
-      prev >= f.y &&
+      prev >= f.y - 0.02 &&
       p.y <= f.y &&
       Math.abs(p.x - f.x) < f.w / 2 + 0.16 &&
       Math.abs(p.z - f.z) < f.d / 2 + 0.16
@@ -563,11 +977,67 @@ function tick(dt) {
       velocity.y = 0
       ground = true
     }
+  for (const r of ramps)
+    if (
+      Math.abs(p.x - r.x) < r.w / 2 + 0.16 &&
+      Math.abs(p.z - r.z) < r.d / 2 + 0.16
+    ) {
+      const ry = rampY(r, p.x, p.z)
+      const snap = wasRamp === r ? 0.55 : 0.2
+      if (prev >= ry - 0.35 && p.y <= ry + snap && velocity.y <= 3) {
+        p.y = ry
+        velocity.y = 0
+        ground = true
+        activeRamp = r
+      }
+    }
+  // Launch pads
+  for (const padItem of pads)
+    if (
+      Math.hypot(p.x - padItem.x, p.z - padItem.z) < 1.15 &&
+      Math.abs(p.y - padItem.y) < 0.55 &&
+      velocity.y <= 1
+    ) {
+      velocity.y = padItem.boostY
+      velocity.x += padItem.boostX
+      velocity.z += padItem.boostZ
+      ground = false
+      activeRamp = null
+      sliding = false
+      flipped = false
+      salto = 0.65
+      saltoDir = 1
+      running = true
+      showTrick('LAUNCH SALTO!')
+    }
+  // Grab overhead monkey bars when airborne
+  if (!ground && barCooldown <= 0) {
+    for (const bar of monkeyBars)
+      if (
+        Math.abs(p.x - bar.x) < bar.w / 2 + 0.35 &&
+        Math.abs(p.z - bar.z) < bar.d / 2 + 0.35 &&
+        Math.abs(p.y + 1.72 - bar.y) < 0.72
+      ) {
+        activeBar = bar
+        barPhase = 0
+        barTrick = 0
+        salto = spin = 0
+        flipped = dashed = false
+        p.y = bar.y - 1.72
+        velocity.y = 0
+        showTrick('MONKEY BARS')
+        break
+      }
+  }
   if (ground) {
     flipped = false
     if (!boost) dashed = false
   }
-  if (p.y < route[stage][1] - 5) reset()
+  const minY = Math.min(
+    route[stage][1],
+    route[stage + 1]?.[1] ?? route[stage][1],
+  )
+  if (p.y < minY - 6) reset()
   if (ground && p.distanceTo(marker.position) < 1.36) {
     finished = ++stage === route.length - 1
     hud()
@@ -578,28 +1048,40 @@ function tick(dt) {
     }
   }
   const speed = Math.hypot(velocity.x, velocity.z)
-  if (speed > 0.2 && (!turn || move.lengthSq() || !ground)) {
+  if (speed > 0.2 && (!turn || move.lengthSq() || !ground || sliding)) {
     const delta = Math.atan2(velocity.x, velocity.z) - player.rotation.y
     player.rotation.y +=
       Math.atan2(Math.sin(delta), Math.cos(delta)) * (1 - Math.exp(-18 * dt))
   }
-  const run = Math.min(speed / 5, 1)
+  const run = sliding ? 0 : Math.min(speed / 5, 1)
   actions[0].weight = 1 - run
   actions[1].weight = 0
   actions[2].weight = run
-  mixer.update(dt * (ground ? 1.27 : 0.18))
+  mixer.update(dt * (ground && !sliding ? 1.27 : 0.18))
   air = T.MathUtils.damp(air, ground ? 0 : 1, 17, dt)
-  for (const [name, value] of [
-    ['UpperLeg_L', -1.1],
-    ['LowerLeg_L', 1.25],
-    ['UpperLeg_R', 0.45],
-    ['LowerLeg_R', 0.82],
-    ['UpperArm_L', 0.95],
-    ['UpperArm_R', -0.95],
-    ['Spine', 0.22],
+  slideBlend = T.MathUtils.damp(slideBlend, sliding ? 1 : 0, 14, dt)
+  const saltoPhase = salto ? 1 - salto / 0.62 : 0
+  pivot.rotation.y = spin ? Math.PI * 2 * (1 - spin / 0.52) : 0
+  pivot.rotation.z = T.MathUtils.damp(pivot.rotation.z, 0, 16, dt)
+  pivot.rotation.x = salto
+    ? saltoDir * Math.PI * 2 * saltoPhase
+    : boost * 0.95 - slideBlend * 0.72
+  pivot.position.y = 0.9 - slideBlend * 0.32
+  const tuck = salto ? Math.sin(Math.min(1, saltoPhase) * Math.PI) : 0
+  for (const [name, airVal, slideVal, tuckVal] of [
+    ['UpperLeg_L', -1.1, -1.25, -1.45],
+    ['LowerLeg_L', 1.25, 0.2, 1.95],
+    ['UpperLeg_R', 0.45, -0.55, -1.45],
+    ['LowerLeg_R', 0.82, 1.45, 1.95],
+    ['UpperArm_L', 0.95, -0.75, -0.9],
+    ['UpperArm_R', -0.95, -0.75, -0.9],
+    ['Spine', 0.22, -0.25, 0.75],
   ]) {
     const b = bone(name)
-    b.rotation.x += air * (value - b.rotation.x)
+    if (!b) continue
+    b.rotation.x += air * (airVal - b.rotation.x)
+    b.rotation.x += slideBlend * (slideVal - b.rotation.x)
+    b.rotation.x += tuck * (tuckVal - b.rotation.x)
   }
 }
 reset()

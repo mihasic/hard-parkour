@@ -162,6 +162,23 @@
       text-shadow: 0 1px 5px #000;
       pointer-events: none;
     }
+    #trick {
+      position: absolute;
+      top: 22%;
+      left: 50%;
+      transform: translateX(-50%) scale(0.9);
+      color: #ffbd42;
+      font: italic 900 18px Arial, sans-serif;
+      letter-spacing: 2px;
+      text-shadow: 0 2px 8px #000c;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.2s, transform 0.2s;
+    }
+    #trick.show {
+      opacity: 1;
+      transform: translateX(-50%) scale(1);
+    }
     @media (max-width: 850px) {
       .tips {
         display: none;
@@ -184,6 +201,7 @@
     <button id="pause">Ⅱ &nbsp; PAUSE</button>
   </header>
   <div id="hint">LOADING BLOCK…</div>
+  <div id="trick"></div>
   <footer>
     <div class="panel">
       <button id="course">EAST · CLASSIC</button><br />CHECKPOINT &nbsp;
@@ -191,8 +209,8 @@
       <div id="bars"></div>
     </div>
     <div class="panel tips">
-      <kbd>WASD / ↑ ↓</kbd> MOVE <kbd>← →</kbd> TURN <kbd>SPACE</kbd> JUMP ×2
-      <kbd>SHIFT</kbd> DASH <kbd>R</kbd> RETRY
+      <kbd>WASD / ↑ ↓</kbd> MOVE <kbd>SPACE</kbd> JUMP ×2 <kbd>F</kbd> FLIP
+      <kbd>C</kbd> SLIDE <kbd>SHIFT</kbd> DASH <kbd>R</kbd> RETRY
     </div>
   </footer>
   <div id="pad">
@@ -205,6 +223,8 @@
     <section class="right">
       <button data-key="KeyR">RETRY</button
       ><button data-key="ShiftLeft">DASH</button
+      ><button data-key="KeyF">FLIP</button
+      ><button data-key="KeyC">SLIDE</button
       ><button class="jump" data-key="Space">JUMP</button>
     </section>
   </div>
@@ -212,16 +232,18 @@
     <h1 id="title">Paused</h1>
     <p>
       Reach each amber diamond in order. Jump near the edge.<br />↑ ↓ run and
-      back up. ← → turn. Drag to look. WASD also works.<br />Jump again in the
-      air to spin. Dash with Shift or tap Dash.<br />Space jumps, R retries, Esc
-      pauses.
+      back up. ← → turn. Drag to look. WASD also works.<br />Press F for
+      backflips &amp; front saltos, C to slide on ramps or rooftops.<br />Jump
+      at amber barriers to Side Vault. Grab monkey bars and press F or Shift for
+      bar tricks!
     </p>
     <p id="record"></p>
     <button id="resume">RESUME</button>
     <p>Start a new run</p>
     <button class="selected" data-course>East · Classic</button>
     <button data-course>West · Hard</button>
-    <button data-course>Circuit · Expert</button
+    <button data-course>Circuit · Expert</button>
+    <button data-course>Slopes · Acrobat</button
     ><small
       ><a href="https://vinish.dev/free-3d-models/casual-people" target="_blank"
         >Man in Hoodie by vinish.dev</a
